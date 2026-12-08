@@ -814,3 +814,18 @@ body:not([data-auth="in"]):not([data-auth="local"]) .fab{display:none!important}
 .cal-wd span:first-child{color:#B3261E}
 .cal-day.wknd:not(.out):not(.hol):not(.today) b{color:#4B5563}
 .cal-day:first-child.wknd:not(.out):not(.hol):not(.today) b{color:#B3261E}
+
+/* ===== ทริปที่ใกล้ถึงอยู่บน · ทริปที่ผ่านไปแล้วอยู่ล่างและจางลง ===== */
+.trip-strip{position:relative}
+.t-badge{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.t-badge.now{background:#1E8E5A;color:#fff}
+.t-badge.soon{background:#fff;color:#1B2430}
+.t-badge.past{background:rgba(27,36,48,.72);color:#fff}
+.trip-divider{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:12px;font-weight:600;color:var(--muted)}
+.trip-divider::before,.trip-divider::after{content:"";flex:1 1 auto;height:1px;background:var(--line)}
+.trip-card.is-past{opacity:.6;filter:grayscale(.75) blur(.6px);transition:opacity .15s ease,filter .15s ease}
+.trip-card.is-past .trip-strip img{filter:blur(1.5px)}
+.trip-card.is-past:hover,.trip-card.is-past:focus-visible,.trip-card.is-past[aria-current="true"]{opacity:1;filter:none}
+.trip-card.is-past:hover .trip-strip img,.trip-card.is-past:focus-visible .trip-strip img,.trip-card.is-past[aria-current="true"] .trip-strip img{filter:none}
+@media (hover:none){.trip-card.is-past{filter:grayscale(.75)}}
+@media (prefers-reduced-motion:reduce){.trip-card.is-past{transition:none}}

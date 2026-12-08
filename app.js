@@ -271,11 +271,23 @@
     return Object.keys(o).map(function (k) { var i = o[k]; i.id = k; return i; });
   }
   function tripTotal(id) { return tripItems(id).reduce(function (s, i) { return s + lineTotal(i); }, 0); }
+  /* สถานะทริปเทียบกับวันนี้: now = กำลังเที่ยว, soon = ยังไม่ถึง, plan = ยังไม่ระบุวัน, past = ผ่านไปแล้ว */
+  function tripStatus(t, today) {
+    if (!isIsoDay(t.start)) return 'plan';
+    var end = isIsoDay(t.end) && t.end >= t.start ? t.end : t.start;
+    if (end < today) return 'past';
+    return t.start <= today ? 'now' : 'soon';
+  }
+  // เรียง: กำลังเที่ยว → ใกล้ถึงก่อน → ยังไม่ระบุวัน → ทริปที่ผ่านไปแล้ว (ล่าสุดอยู่บน)
   function sortedTrips() {
+    var today = isoDate(new Date()), rank = { now: 0, soon: 1, plan: 2, past: 3 };
     return Object.keys(state.db.trips).map(function (k) { var t = state.db.trips[k]; if (t) t.id = k; return t; }).filter(Boolean)
       .sort(function (a, b) {
-        var x = a.start || '9999', y = b.start || '9999';
-        return x === y ? (b.createdAt || 0) - (a.createdAt || 0) : y.localeCompare(x);
+        var sa = tripStatus(a, today), sb = tripStatus(b, today);
+        if (sa !== sb) return rank[sa] - rank[sb];
+        if (sa === 'now' || sa === 'soon') return a.start.localeCompare(b.start) || (b.createdAt || 0) - (a.createdAt || 0);
+        if (sa === 'past') return (b.end || b.start).localeCompare(a.end || a.start) || (b.createdAt || 0) - (a.createdAt || 0);
+        return (b.createdAt || 0) - (a.createdAt || 0);
       });
   }
   function ensureSelected() { /* ทริปที่เปิดอยู่มาจาก URL (#trip=<id>) ผ่าน route() */ }
@@ -1307,12 +1319,29 @@
     box.innerHTML = head + emptyNote + grid + (trips.length ? lists : '') + holBox;
   }
 
+  function tripBadge(t, st, today) {
+    if (st === 'now') return '<span class="t-badge now">กำลังเที่ยว</span>';
+    if (st === 'past') return '<span class="t-badge past">ผ่านไปแล้ว</span>';
+    if (st === 'soon') {
+      var n = Math.round((toDate(t.start) - toDate(today)) / 86400000);
+      return '<span class="t-badge soon">' + (n === 1 ? 'พรุ่งนี้' : 'อีก ' + n.toLocaleString('th-TH') + ' วัน') + '</span>';
+    }
+    return '';
+  }
   function renderTripList(trips) {
+    var today = isoDate(new Date()), pastShown = false;
+    var pastCount = trips.filter(function (t) { return tripStatus(t, today) === 'past'; }).length;
     $('#tripList').innerHTML = trips.map(function (t) {
-      var items = tripItems(t.id), on = state.route === 'trip' && t.id === state.selectedId;
-      return '<button type="button" class="trip-card" data-act="select-trip" data-id="' + esc(t.id) + '" aria-current="' + on + '">' +
+      var items = tripItems(t.id), on = state.route === 'trip' && t.id === state.selectedId, st = tripStatus(t, today);
+      var head = '';
+      if (st === 'past' && !pastShown) {
+        pastShown = true;
+        head = '<div class="trip-divider" role="separator"><span>ทริปที่ผ่านมา · ' + pastCount + '</span></div>';
+      }
+      return head + '<button type="button" class="trip-card' + (st === 'past' ? ' is-past' : '') + '" data-act="select-trip" data-id="' + esc(t.id) + '" aria-current="' + on + '"' +
+        (st === 'past' ? ' title="ทริปที่ผ่านไปแล้ว · กดเพื่อดูรายละเอียด"' : '') + '>' +
         '<div class="trip-strip" style="background:' + themeColor(t.theme) + '">' +
-        (t.coverId ? '<img data-thumb="' + esc(t.coverId) + '" alt="">' : '') + '</div>' +
+        (t.coverId ? '<img data-thumb="' + esc(t.coverId) + '" alt="">' : '') + tripBadge(t, st, today) + '</div>' +
         '<span class="t-name">' + esc(t.name) + '</span>' +
         '<span class="t-sub">' + esc(t.destination || 'ยังไม่ระบุจุดหมาย') + (isIsoDay(t.start) ? ' · ' + tripRange(t) : '') + '</span>' +
         '<span class="t-foot"><span class="muted small">' + items.length + ' รายการ · ' + dayCount(t) + ' วัน</span><b>' + money(tripTotal(t.id)) + '</b></span>' +
