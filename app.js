@@ -196,7 +196,11 @@
   function commit(paths) {
     Object.keys(paths).forEach(function (p) { setIn(state.db, p, paths[p]); });
     render();
-    if (fdb) return fdb.ref(ROOT).update(paths).catch(function (e) { onWriteErr(e); throw e; });
+    if (fdb) return fdb.ref(ROOT).update(paths).catch(function (e) {
+      // บอกใน Console ว่าบันทึกช่องไหนไม่สำเร็จ ช่วยหาว่ากฎฐานข้อมูลข้อไหนไม่ให้ผ่าน
+      try { console.warn('[ทริป] บันทึกไม่สำเร็จ (' + ((e && e.code) || e) + '):\n' + Object.keys(paths).map(function (p) { var v = paths[p]; return '  ' + p + ' = ' + (v === null ? 'null' : typeof v === 'object' ? JSON.stringify(v).slice(0, 300) : JSON.stringify(v)); }).join('\n')); } catch (er) {}
+      onWriteErr(e); throw e;
+    });
     saveLocal();
     return Promise.resolve();
   }
