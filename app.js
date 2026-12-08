@@ -1997,8 +1997,9 @@
       if (old) {
         // แก้ทีละช่อง: สมาชิกที่ไม่ใช่เจ้าของเขียนทั้งก้อนไม่ได้ (กฎฐานข้อมูลกันไม่ให้แก้ ownerId/members)
         ['name', 'destination', 'start', 'end', 'people', 'theme', 'coverId', 'updatedAt'].forEach(function (k) { u['trips/' + id + '/' + k] = trip[k]; });
-        u['trips/' + id + '/currency'] = foreign ? trip.currency : null;
-        u['trips/' + id + '/rate'] = foreign ? trip.rate : null;
+        // เขียนสกุลเงิน/อัตราเฉพาะเมื่อเปลี่ยน (ไม่แตะช่องที่ไม่ได้แก้)
+        if ((old.currency || null) !== (foreign ? trip.currency : null)) u['trips/' + id + '/currency'] = foreign ? trip.currency : null;
+        if ((old.rate == null ? null : Number(old.rate)) !== (foreign ? trip.rate : null)) u['trips/' + id + '/rate'] = foreign ? trip.rate : null;
         // อัตราของทริปเปลี่ยน → รายการที่จ่ายด้วยสกุลนี้ใช้อัตราใหม่ด้วย ยอดรวมจะได้ตรงกัน
         if (foreign) tripItems(id).forEach(function (i) {
           if (i.currency === trip.currency && Number(i.fx) !== trip.rate) { u['items/' + id + '/' + i.id + '/fx'] = trip.rate; fxCount++; }
