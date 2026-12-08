@@ -194,7 +194,10 @@
   }
   /** เขียนหลาย path พร้อมกัน เช่น {'trips/t1': {...}, 'items/t1/i1': null} */
   function commit(paths) {
-    Object.keys(paths).forEach(function (p) { setIn(state.db, p, paths[p]); });
+    Object.keys(paths).forEach(function (p) {
+      var v = paths[p];
+      setIn(state.db, p, v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+    });
     render();
     if (fdb) return fdb.ref(ROOT).update(paths).catch(function (e) {
       // บอกใน Console ว่าบันทึกช่องไหนไม่สำเร็จ ช่วยหาว่ากฎฐานข้อมูลข้อไหนไม่ให้ผ่าน
@@ -952,7 +955,7 @@
   /* ===== เช็กลิสต์ของที่ต้องเตรียม (เก็บใน trips/<id>/checklist สมาชิกทุกคนเห็นและติ๊กได้) ===== */
   function checkItems(t) {
     var o = (t && t.checklist) || {};
-    return Object.keys(o).filter(function (k) { return o[k] && o[k].text; }).map(function (k) { var c = o[k]; c.id = k; return c; })
+    return Object.keys(o).filter(function (k) { return o[k] && o[k].text; }).map(function (k) { return Object.assign({ id: k }, o[k]); })
       .sort(function (a, b) { return (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0); });
   }
   function renderChecklist(t) {
