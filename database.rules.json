@@ -81,6 +81,12 @@
             ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
             ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"
           },
+          "rates": {
+            ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
+            "$code": {
+              ".validate": "$code.matches(/^[A-Z]{3}$/) && newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"
+            }
+          },
           "checklist": {
             ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
             "$c": {

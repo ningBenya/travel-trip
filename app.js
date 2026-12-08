@@ -53,9 +53,28 @@
   function lineTotal(i) { return TripCore.itemTotalThb(i); }
   function isForeign(i) { return !!(i && i.currency && i.currency !== 'THB'); }
   function fmtCur(n, code) { return code && code !== 'THB' ? TripCore.formatMoney(n, code) : money(n); }
-  function tripCur(t) { return t && t.currency && TripCore.validCurrency(t.currency) ? t.currency : 'THB'; }
-  function tripRate(t) { return tripCur(t) === 'THB' ? 1 : (Number(t.rate) || 0); }
-  function rateText(code, rate) { return '1 ' + code + ' = ' + Number(rate).toLocaleString('th-TH', { maximumFractionDigits: 4 }) + ' บาท'; }
+  // สกุลเงินต่างประเทศของทริป (สกุลหลักอยู่แรก) · trips/<id>/rates = { JPY: 0.23, KRW: 0.025 }
+  // ทริปเก่าที่มีแค่ currency + rate ยังอ่านได้เหมือนเดิม
+  function tripCurs(t) {
+    var out = [], seen = {};
+    var add = function (c) { if (c && c !== 'THB' && !seen[c] && TripCore.validCurrency(c)) { seen[c] = 1; out.push(c); } };
+    if (!t) return out;
+    add(t.currency);
+    if (t.rates) Object.keys(t.rates).sort().forEach(add);
+    return out;
+  }
+  function tripCur(t) { var l = tripCurs(t); return l.length ? l[0] : 'THB'; }
+  function rateOf(t, code) {
+    if (!code || code === 'THB') return 1;
+    var r = t && t.rates ? Number(t.rates[code]) : 0;
+    if (r > 0) return r;
+    return t && code === t.currency ? (Number(t.rate) || 0) : 0;
+  }
+  function tripRate(t) { return rateOf(t, tripCur(t)); }
+  function rateText(code, rate) {
+    var r = Number(rate), txt = r >= 1 ? r.toLocaleString('th-TH', { maximumFractionDigits: 4 }) : String(Number(r.toPrecision(4)));
+    return '1 ' + code + ' = ' + txt + ' บาท';
+  }
   // ราคาต่อหน่วย × จำนวน ในสกุลที่จ่ายจริง เช่น ¥1,500 × 2
   function unitText(i) {
     var q = Number(i.qty) || 1;
@@ -117,6 +136,7 @@
     grip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
     checkbox: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>',
     tick: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    refresh: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/></svg>',
     download: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
     plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     people: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>'
@@ -961,8 +981,8 @@
   function renderChecklist(t) {
     var list = checkItems(t), done = list.filter(function (c) { return c.done; }), todo = list.filter(function (c) { return !c.done; });
     var pct = list.length ? Math.round(done.length / list.length * 100) : 0;
-    var abroad = tripCur(t) !== 'THB';
-    var sug = TripCore.checklistSuggestions(list.map(function (c) { return c.text; }), abroad, tripCur(t));
+    var abroad = tripCurs(t).length > 0;
+    var sug = TripCore.checklistSuggestions(list.map(function (c) { return c.text; }), abroad, tripCurs(t).join(' / '));
     var row = function (c) {
       return '<li class="ck-item' + (c.done ? ' done' : '') + '"><label class="ck-label"><input type="checkbox" data-ck="toggle" data-id="' + esc(c.id) + '"' + (c.done ? ' checked' : '') + '>' +
         '<span class="ck-box" aria-hidden="true">' + ICON.tick + '</span><span class="ck-text">' + esc(c.text) + '</span></label>' +
@@ -1628,13 +1648,30 @@
     };
   }
 
+  // ยอดแยกตามสกุลที่จ่ายจริง เช่น ¥12,000 (≈ ฿2,800) · ₩150,000 · ฿5,000 — ไว้ดูว่าต้องแลกเงินเท่าไหร่
+  function spendByCurrency(t, items) {
+    var curs = tripCurs(t);
+    if (!curs.length && !items.some(isForeign)) return '';
+    var by = {}, order = ['THB'].concat(curs);
+    items.forEach(function (i) {
+      var c = isForeign(i) ? i.currency : 'THB';
+      if (order.indexOf(c) < 0) order.push(c);
+      var o = by[c] || (by[c] = { orig: 0, thb: 0 });
+      o.orig += (Number(i.price) || 0) * (Number(i.qty) || 1); o.thb += lineTotal(i);
+    });
+    var parts = order.filter(function (c) { return by[c] && by[c].orig > 0; }).map(function (c) {
+      return '<span><b>' + esc(fmtCur(by[c].orig, c)) + '</b>' + (c !== 'THB' ? ' <small>≈ ' + money(by[c].thb) + '</small>' : '') + '</span>';
+    });
+    var rates = curs.map(function (c) { var r = rateOf(t, c); return r ? rateText(c, r) : 'ยังไม่ได้ใส่อัตรา ' + c; });
+    return '<div class="sub fx-line"><span class="fx-h">จ่ายเป็น</span>' + (parts.length ? parts.join('') : '<span>ยังไม่มีรายการ</span>') + '</div>' +
+      (rates.length ? '<div class="sub fx-rates">' + rates.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '');
+  }
   function renderSummary(t) {
     var items = tripItems(t.id), ct = catTotals(items), people = Math.max(parseInt(t.people, 10) || 1, 1), days = dayCount(t);
     $('#summary').innerHTML =
       '<div class="total-card"><span class="lbl">ค่าใช้จ่ายรวมทั้งทริป</span><span class="big">' + money(ct.total) + '</span>' +
       '<div class="sub"><span>เฉลี่ยต่อคน <b>' + money(ct.total / people) + '</b></span><span>เฉลี่ยต่อวัน <b>' + money(ct.total / days) + '</b></span></div>' +
-      (tripCur(t) !== 'THB' ? '<div class="sub fx-line">' + (tripRate(t) ? '<span>≈ <b>' + fmtCur(ct.total / tripRate(t), tripCur(t)) + '</b></span><span>' + esc(rateText(tripCur(t), tripRate(t))) + '</span>'
-        : '<span>ยังไม่ได้ใส่อัตราแลกเปลี่ยน ' + esc(tripCur(t)) + ' · กด “แก้ไขทริป” เพื่อใส่</span>') + '</div>' : '') + '</div>' +
+      spendByCurrency(t, items) + '</div>' +
       '<div class="cat-grid">' + ct.cats.map(function (x) {
         return '<div class="cat-card"><span class="head" style="color:' + x.c.color + '"><span class="sq" style="background:' + x.c.color + '"></span>' + x.c.label + '</span>' +
           '<span class="amt">' + money(x.sum) + '</span><span class="muted small">' + x.count + ' รายการ · ' + x.pct + '%</span></div>';
@@ -1693,8 +1730,8 @@
     state.editingItemId = null;
     state.draft = emptyDraft(prev ? prev.cat : 'travel', prev && prev.date ? prev.date : (t ? t.start : ''));
     // ทริปต่างประเทศ: เริ่มที่สกุลเงินของทริป (หรือสกุลที่เลือกครั้งก่อนในทริปเดียวกัน)
-    var tc = tripCur(t);
-    state.draft.currency = prev && (prev.currency === tc || prev.currency === 'THB') && prev.tripId === (t && t.id) ? prev.currency : tc;
+    var tc = tripCur(t), ok = ['THB'].concat(tripCurs(t));
+    state.draft.currency = prev && prev.currency && ok.indexOf(prev.currency) >= 0 && prev.tripId === (t && t.id) ? prev.currency : tc;
     state.draft.tripId = t ? t.id : null;
     fillForm();
   }
@@ -1733,16 +1770,15 @@
     var t = currentTrip();
     $('#mapSearch').href = gm(d.name || (t && t.destination) || '');
     var price = parseFloat(d.price) || 0, qty = Math.max(parseInt(d.qty, 10) || 1, 1);
-    var tc = tripCur(t), cur = d.currency || 'THB', curs = ['THB'];
-    if (tc !== 'THB') curs.push(tc);
-    if (cur !== 'THB' && curs.indexOf(cur) < 0) curs.push(cur);
+    var cur = d.currency || 'THB', curs = ['THB'].concat(tripCurs(t));
+    if (curs.indexOf(cur) < 0) curs.push(cur);
     $('#curRow').hidden = curs.length < 2;
     $('#curSeg').innerHTML = curs.map(function (code) {
       var ci = TripCore.currencyInfo(code);
       return '<button type="button" class="cur-btn" data-act="cur-pick" data-cur="' + code + '" aria-pressed="' + (code === cur) + '">' + esc(ci.symbol.trim()) + ' ' + code + '</button>';
     }).join('');
     $('#priceLabel').textContent = 'ราคา (' + (cur === 'THB' ? 'บาท' : TripCore.currencyInfo(cur).name.replace(/ \(.*\)$/, '')) + ')';
-    var fx = cur === 'THB' ? 1 : (cur === tc ? tripRate(t) : draftOldFx(cur));
+    var fx = cur === 'THB' ? 1 : (rateOf(t, cur) || draftOldFx(cur));
     if (cur === 'THB') { $('#draftTotal').textContent = money(price * qty); $('#curHint').textContent = ''; }
     else {
       $('#draftTotal').textContent = fmtCur(price * qty, cur) + (fx ? ' ≈ ' + money(price * qty * fx) : '');
@@ -1777,7 +1813,7 @@
     if (d.pending) return fail('รอให้ย่อรูปเสร็จก่อน');
     var editId = state.editingItemId, old = editId ? (state.db.items[t.id] || {})[editId] : null;
     var cur = d.currency && d.currency !== 'THB' ? d.currency : '';
-    var fx = cur ? (cur === tripCur(t) ? tripRate(t) : (old && old.currency === cur ? Number(old.fx) || 0 : 0)) : 0;
+    var fx = cur ? (rateOf(t, cur) || (old && old.currency === cur ? Number(old.fx) || 0 : 0)) : 0;
     if (cur && !fx && (parseFloat(d.price) || 0) > 0) return fail('ยังไม่มีอัตราแลกเปลี่ยน ' + cur + ' กด “แก้ไขทริป” แล้วใส่อัตรา หรือเปลี่ยนเป็นบาท');
     err.hidden = true;
     var btn = $('#itemSubmit'); btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
@@ -1911,14 +1947,11 @@
   function openTripDialog(trip) {
     state.tripDraft = trip
       ? { id: trip.id, name: trip.name || '', destination: trip.destination || '', start: trip.start || '', end: trip.end || '', people: String(trip.people || 1), theme: trip.theme || 'sea', cover: trip.coverId ? { id: trip.coverId } : null, oldCover: trip.coverId || null, pending: false,
-          currency: tripCur(trip), rate: tripCur(trip) === 'THB' ? '' : String(trip.rate || '') }
-      : { id: null, name: '', destination: '', start: '', end: '', people: '2', theme: THEMES[sortedTrips().length % THEMES.length].key, cover: null, oldCover: null, pending: false, currency: 'THB', rate: '' };
+          curs: tripCurs(trip).map(function (c) { return { code: c, rate: String(rateOf(trip, c) || '') }; }) }
+      : { id: null, name: '', destination: '', start: '', end: '', people: '2', theme: THEMES[sortedTrips().length % THEMES.length].key, cover: null, oldCover: null, pending: false, curs: [] };
     var d = state.tripDraft;
-    $('#tripCurrency').innerHTML = TripCore.CURRENCIES.map(function (c) {
-      return '<option value="' + c[0] + '">' + c[0] + ' · ' + esc(c[2]) + '</option>';
-    }).join('');
-    ['name', 'destination', 'start', 'end', 'people', 'currency', 'rate'].forEach(function (k) { setField(tripForm[k], d[k]); });
-    updateRateUi();
+    ['name', 'destination', 'start', 'end', 'people'].forEach(function (k) { setField(tripForm[k], d[k]); });
+    renderCurList();
     $('#tripDialogTitle').textContent = trip ? 'แก้ไขทริป' : 'ทริปใหม่';
     $('#tripSubmit').textContent = trip ? 'บันทึกการแก้ไข' : 'บันทึกทริป';
     $('#tripError').hidden = true;
@@ -1945,29 +1978,72 @@
     if (d && n && n in d) {
       d[n] = getField(e.target);
       if (n === 'name') renderTripDraft();
-      if (n === 'currency') { d.rate = ''; tripForm.rate.value = ''; updateRateUi(); if (d.currency !== 'THB') fetchRate(); }
     }
   });
-  function updateRateUi() {
+  /* สกุลเงินของทริป: หลายสกุลได้ แถวแรก = สกุลหลัก (ค่าเริ่มต้นตอนเพิ่มรายการ) */
+  function renderCurList() {
     var d = state.tripDraft; if (!d) return;
-    var foreign = d.currency && d.currency !== 'THB';
-    $('#rateField').hidden = !foreign; $('#rateTools').hidden = !foreign;
-    if (foreign) $('#rateLabel').textContent = 'อัตรา: 1 ' + d.currency + ' = ? บาท';
+    var used = d.curs.map(function (c) { return c.code; });
+    $('#curList').innerHTML = d.curs.map(function (c, k) {
+      var opts = TripCore.CURRENCIES.filter(function (x) { return x[0] !== 'THB' && (x[0] === c.code || used.indexOf(x[0]) < 0); }).map(function (x) {
+        return '<option value="' + x[0] + '"' + (x[0] === c.code ? ' selected' : '') + '>' + x[0] + ' · ' + esc(x[2]) + '</option>';
+      }).join('');
+      return '<div class="cur-item" data-idx="' + k + '">' +
+        '<select data-cur="code" data-idx="' + k + '" aria-label="สกุลเงินที่ ' + (k + 1) + '">' + opts + '</select>' +
+        '<label class="cur-rate"><span>1 ' + esc(c.code) + ' =</span><input type="number" min="0" step="any" inputmode="decimal" data-cur="rate" data-idx="' + k + '" value="' + esc(c.rate) + '" placeholder="?" aria-label="' + esc('อัตรา บาทต่อ 1 ' + c.code) + '"><span>บาท</span></label>' +
+        '<button type="button" class="icon-btn" data-act="cur-fetch" data-idx="' + k + '" aria-label="' + esc('ดึงอัตราวันนี้ของ ' + c.code) + '" title="ดึงอัตราวันนี้">' + ICON.refresh + '</button>' +
+        (k === 0 ? '<span class="cur-main" title="ค่าเริ่มต้นตอนเพิ่มรายการ">หลัก</span>'
+          : '<button type="button" class="cur-main-btn" data-act="cur-main" data-idx="' + k + '">ตั้งเป็นหลัก</button>') +
+        '<button type="button" class="icon-btn" data-act="cur-del" data-idx="' + k + '" aria-label="' + esc('ลบ ' + c.code) + '">' + ICON.x + '</button>' +
+        '</div>';
+    }).join('');
+    $('#curAddBtn').hidden = d.curs.length >= 6;
   }
+  function curAdd() {
+    var d = state.tripDraft; if (!d) return;
+    var used = d.curs.map(function (c) { return c.code; });
+    var next = TripCore.CURRENCIES.filter(function (x) { return x[0] !== 'THB' && used.indexOf(x[0]) < 0; })[0];
+    if (!next) return;
+    d.curs.push({ code: next[0], rate: '' });
+    renderCurList();
+    var k = d.curs.length - 1, sel = $('#curList select[data-idx="' + k + '"]');
+    if (sel) sel.focus();
+    fetchRate(k);
+  }
+  function curDel(k) {
+    var d = state.tripDraft; if (!d || !d.curs[k]) return;
+    var code = d.curs[k].code, t = d.id ? state.db.trips[d.id] : null;
+    var n = t ? tripItems(t.id).filter(function (i) { return i.currency === code; }).length : 0;
+    d.curs.splice(k, 1); renderCurList();
+    if (n) toast(n + ' รายการที่จ่ายเป็น ' + code + ' ยังคิดเป็นบาทด้วยอัตราเดิม');
+  }
+  function curMain(k) {
+    var d = state.tripDraft; if (!d || !d.curs[k]) return;
+    d.curs.unshift(d.curs.splice(k, 1)[0]); renderCurList();
+  }
+  $('#curList').addEventListener('input', function (e) {
+    var d = state.tripDraft, k = Number(e.target.dataset.idx), c = d && d.curs[k]; if (!c) return;
+    if (e.target.dataset.cur === 'rate') c.rate = e.target.value;
+  });
+  $('#curList').addEventListener('change', function (e) {
+    var d = state.tripDraft, k = Number(e.target.dataset.idx), c = d && d.curs[k]; if (!c) return;
+    if (e.target.dataset.cur === 'code') { c.code = e.target.value; c.rate = ''; renderCurList(); fetchRate(k); }
+  });
   // อัตราจาก ExchangeRate-API (ฟรี ไม่ต้องใช้ key อัปเดตวันละครั้ง) · ดึงไม่ได้ก็พิมพ์เองได้
-  function fetchRate() {
-    var d = state.tripDraft; if (!d || !d.currency || d.currency === 'THB') return;
-    var code = d.currency, btn = $('#fetchRateBtn');
-    btn.disabled = true; btn.textContent = 'กำลังดึงอัตรา…';
+  function fetchRate(k) {
+    var d = state.tripDraft, c = d && d.curs[k]; if (!c) return;
+    var code = c.code, row = $('#curList .cur-item[data-idx="' + k + '"]');
+    if (row) row.classList.add('loading');
     fetch('https://open.er-api.com/v6/latest/' + encodeURIComponent(code)).then(function (r) { return r.json(); }).then(function (j) {
       var r = j && j.result === 'success' && j.rates && Number(j.rates.THB);
       if (!r) throw new Error('rate');
-      if (state.tripDraft !== d || d.currency !== code) return;
-      var v = Math.round(r * 10000) / 10000;
-      d.rate = String(v); tripForm.rate.value = d.rate;
+      if (state.tripDraft !== d || c.code !== code || d.curs.indexOf(c) < 0) return;
+      var v = r >= 1 ? Math.round(r * 100) / 100 : Number(r.toPrecision(4));
+      c.rate = String(v);
+      var inp = $('#curList input[data-idx="' + d.curs.indexOf(c) + '"]'); if (inp) inp.value = c.rate;
       toast('อัตราวันนี้ ' + rateText(code, v));
-    }).catch(function () { toast('ดึงอัตราไม่ได้ พิมพ์อัตราเองได้เลย'); })
-      .then(function () { btn.disabled = false; btn.textContent = 'ดึงอัตราวันนี้'; });
+    }).catch(function () { toast('ดึงอัตรา ' + code + ' ไม่ได้ พิมพ์อัตราเองได้เลย'); })
+      .then(function () { var rw = $('#curList .cur-item.loading'); if (rw) rw.classList.remove('loading'); });
   }
   $('#tripCoverInput').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0], d = state.tripDraft;
@@ -1987,8 +2063,13 @@
     var bad = badField(tripForm); if (bad) return fail(bad);
     if (d.start && d.end && d.end < d.start) return fail('วันกลับต้องไม่ก่อนวันไป');
     if (d.pending) return fail('รอให้ย่อรูปเสร็จก่อน');
-    var rate = parseFloat(d.rate), oldCur = d.id && state.db.trips[d.id] ? tripCur(state.db.trips[d.id]) : 'THB';
-    if (d.currency !== 'THB' && !(rate > 0)) return fail('ใส่อัตราแลกเปลี่ยน 1 ' + d.currency + ' = ? บาท (หรือกด “ดึงอัตราวันนี้”)');
+    var oldCur = d.id && state.db.trips[d.id] ? tripCur(state.db.trips[d.id]) : 'THB';
+    for (var ci = 0; ci < d.curs.length; ci++) {
+      if (!(parseFloat(d.curs[ci].rate) > 0)) return fail('ใส่อัตราของ ' + d.curs[ci].code + ' (1 ' + d.curs[ci].code + ' = ? บาท) หรือกดปุ่มดึงอัตรา');
+    }
+    var rates = {};
+    d.curs.forEach(function (c) { rates[c.code] = Math.round(parseFloat(c.rate) * 1e6) / 1e6; });
+    var main = d.curs.length ? d.curs[0].code : null;
     var btn = $('#tripSubmit'); btn.disabled = true;
     var old = d.id ? state.db.trips[d.id] : null;
     var id = d.id || uid('t');
@@ -1998,18 +2079,20 @@
         people: Math.max(parseInt(d.people, 10) || 1, 1), theme: d.theme, coverId: d.cover ? d.cover.id : '',
         createdAt: (old && old.createdAt) || Date.now(), updatedAt: Date.now()
       };
-      var foreign = d.currency && d.currency !== 'THB', fxCount = 0;
-      if (foreign) { trip.currency = d.currency; trip.rate = Math.round(rate * 1e6) / 1e6; }
+      var fxCount = 0;
+      if (main) { trip.currency = main; trip.rate = rates[main]; trip.rates = rates; }
       var oldCover = d.oldCover, u = {};
       if (old) {
         // แก้ทีละช่อง: สมาชิกที่ไม่ใช่เจ้าของเขียนทั้งก้อนไม่ได้ (กฎฐานข้อมูลกันไม่ให้แก้ ownerId/members)
         ['name', 'destination', 'start', 'end', 'people', 'theme', 'coverId', 'updatedAt'].forEach(function (k) { u['trips/' + id + '/' + k] = trip[k]; });
         // เขียนสกุลเงิน/อัตราเฉพาะเมื่อเปลี่ยน (ไม่แตะช่องที่ไม่ได้แก้)
-        if ((old.currency || null) !== (foreign ? trip.currency : null)) u['trips/' + id + '/currency'] = foreign ? trip.currency : null;
-        if ((old.rate == null ? null : Number(old.rate)) !== (foreign ? trip.rate : null)) u['trips/' + id + '/rate'] = foreign ? trip.rate : null;
-        // อัตราของทริปเปลี่ยน → รายการที่จ่ายด้วยสกุลนี้ใช้อัตราใหม่ด้วย ยอดรวมจะได้ตรงกัน
-        if (foreign) tripItems(id).forEach(function (i) {
-          if (i.currency === trip.currency && Number(i.fx) !== trip.rate) { u['items/' + id + '/' + i.id + '/fx'] = trip.rate; fxCount++; }
+        if ((old.currency || null) !== (main || null)) u['trips/' + id + '/currency'] = main || null;
+        if ((old.rate == null ? null : Number(old.rate)) !== (main ? rates[main] : null)) u['trips/' + id + '/rate'] = main ? rates[main] : null;
+        var oldRates = {}; tripCurs(old).forEach(function (c) { oldRates[c] = rateOf(old, c); });
+        if (JSON.stringify(oldRates) !== JSON.stringify(rates) || (old.rates && !main)) u['trips/' + id + '/rates'] = main ? rates : null;
+        // อัตราเปลี่ยน → รายการที่จ่ายด้วยสกุลนั้นใช้อัตราใหม่ด้วย ยอดรวมจะได้ตรงกัน
+        tripItems(id).forEach(function (i) {
+          if (i.currency && rates[i.currency] && Number(i.fx) !== rates[i.currency]) { u['items/' + id + '/' + i.id + '/fx'] = rates[i.currency]; fxCount++; }
         });
       } else {
         if (state.me) {
@@ -2185,10 +2268,13 @@
         render(); break;
       case 'pick-day': if (drag && drag.justDropped) break; state.dayKey = el.dataset.day; render(); break;
       case 'cur-pick': state.draft.currency = el.dataset.cur; updateFormChrome(); break;
-      case 'fetch-rate': fetchRate(); break;
       case 'ck-del': ckDelete(el.dataset.id); break;
       case 'ck-suggest': ckAdd([el.dataset.text]); break;
-      case 'ck-add-all': ckAdd(TripCore.checklistSuggestions(checkItems(currentTrip()).map(function (c) { return c.text; }), tripCur(currentTrip()) !== 'THB', tripCur(currentTrip()))); break;
+      case 'ck-add-all': ckAdd(TripCore.checklistSuggestions(checkItems(currentTrip()).map(function (c) { return c.text; }), tripCurs(currentTrip()).length > 0, tripCurs(currentTrip()).join(' / '))); break;
+      case 'cur-add': curAdd(); break;
+      case 'cur-del': curDel(Number(el.dataset.idx)); break;
+      case 'cur-main': curMain(Number(el.dataset.idx)); break;
+      case 'cur-fetch': fetchRate(Number(el.dataset.idx)); break;
       case 'day-step':
         var tt = currentTrip(), ds = tt ? tripDays(tt) : [], di = ds.indexOf(state.dayKey) + Number(el.dataset.dir);
         if (ds[di]) { state.dayKey = ds[di]; render(); var dt = document.querySelector('.day-tab[aria-selected="true"]'); if (dt) dt.scrollIntoView({ block: 'nearest', inline: 'center' }); }

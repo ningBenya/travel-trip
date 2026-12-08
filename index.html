@@ -7,7 +7,7 @@
 <meta name="description" content="จัดทริปเที่ยว เก็บค่าเดินทาง ที่พัก ที่เที่ยว อาหาร และช้อปปิ้ง พร้อมรูปและแผนที่">
 <link rel="preload" href="fonts/plex-thai-thai-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plex-thai-thai-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=20261208b">
+<link rel="stylesheet" href="styles.css?v=20261208f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B2430'/%3E%3Cpath d='M9 22l14-6-14-6 3 6z' fill='%23F6F4EF'/%3E%3C/svg%3E">
 </head>
 <body data-auth="wait">
@@ -253,17 +253,13 @@
     <label class="field">จำนวนคน
       <input type="number" name="people" min="1" step="1" value="2" inputmode="numeric">
     </label>
-    <div class="row2 cur-fields">
-      <label class="field grow1">สกุลเงินที่ใช้จ่าย
-        <select name="currency" id="tripCurrency"></select>
-      </label>
-      <label class="field grow1" id="rateField" hidden><span id="rateLabel">อัตรา: 1 หน่วย = ? บาท</span>
-        <input type="number" name="rate" min="0" step="any" inputmode="decimal" placeholder="เช่น 0.23">
-      </label>
-    </div>
-    <div class="rate-tools" id="rateTools" hidden>
-      <button type="button" class="btn-secondary small-btn" data-act="fetch-rate" id="fetchRateBtn">ดึงอัตราวันนี้</button>
-      <span class="hint" id="rateHint">อัตราจาก <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a> อัปเดตวันละครั้ง · แก้เองได้</span>
+    <div class="field cur-fields">
+      <span>สกุลเงินต่างประเทศ <span class="muted small">(ไม่ใส่ = ใช้แต่เงินบาท)</span></span>
+      <div class="cur-list" id="curList"></div>
+      <div class="rate-tools">
+        <button type="button" class="btn-dashed small-btn" data-act="cur-add" id="curAddBtn">+ เพิ่มสกุลเงิน</button>
+        <span class="hint">อัตรา = กี่บาทต่อ 1 หน่วย · ดึงจาก <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a> (อัปเดตวันละครั้ง) หรือพิมพ์เอง</span>
+      </div>
     </div>
     <div class="field">
       <span>สีพื้นหลังทริป</span>
@@ -477,7 +473,7 @@
 <script src="firebase-config.js"></script>
 <script src="ai-config.js?v=20261118"></script>
 <script src="holidays.js?v=20261127a"></script>
-<script src="core.js?v=20261208b"></script>
-<script src="app.js?v=20261208e"></script>
+<script src="core.js?v=20261208f"></script>
+<script src="app.js?v=20261208f"></script>
 </body>
 </html>

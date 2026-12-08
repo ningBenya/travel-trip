@@ -896,3 +896,27 @@ body.is-dragging .day-tabs-row{position:sticky;top:0;z-index:40;background:var(-
   .ck-add input{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.ck-progress div{transition:none}}
+
+/* ===== หลายสกุลเงินในทริปเดียว ===== */
+.cur-list{display:flex;flex-direction:column;gap:8px}
+.cur-list:empty{display:none}
+.cur-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#FCFBF8}
+.cur-item select{flex:1 1 170px;min-width:0;min-height:40px;padding:6px 8px;border:1px solid var(--field-line);border-radius:8px;background:#fff;color:var(--ink);font-size:14px}
+.cur-rate{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex:1 1 170px}
+.cur-rate input{width:100%;min-width:70px;min-height:40px;padding:6px 10px;border:1px solid var(--field-line);border-radius:8px;background:#fff;color:var(--ink);font-size:15px}
+.cur-main{font-size:11px;font-weight:700;color:#2F4A35;background:#E5F2EA;padding:3px 8px;border-radius:999px}
+.cur-main-btn{border:none;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:4px}
+.cur-item.loading [data-act="cur-fetch"] svg{animation:aispin 1s linear infinite}
+.cur-fields .rate-tools{margin-top:0}
+.total-card .fx-line{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.total-card .fx-line .fx-h{color:#C9CED6}
+.total-card .fx-line small{color:#C9CED6;font-size:12px}
+.total-card .fx-rates{font-size:12px;color:#9AA3AF;gap:2px 14px}
+@media (max-width:760px){.cur-rate input{font-size:16px}.cur-item select{font-size:16px}}
+.cur-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"sel main del" "rate rate fetch";gap:8px}
+.cur-item select{grid-area:sel;width:100%}
+.cur-item .cur-rate{grid-area:rate}
+.cur-item [data-act="cur-fetch"]{grid-area:fetch;align-self:center}
+.cur-item .cur-main,.cur-item .cur-main-btn{grid-area:main;align-self:center;justify-self:end;white-space:nowrap}
+.cur-item [data-act="cur-del"]{grid-area:del;align-self:center}
+.cur-rate span{white-space:nowrap}

@@ -70,6 +70,11 @@ rules = {"rules": {"planner": {
             # สกุลเงินของทริป และอัตรา (บาทต่อ 1 หน่วย)
             "currency": member_field("newData.isString() && newData.val().matches(" + CUR + ")"),
             "rate": member_field("newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"),
+            # หลายสกุลในทริปเดียว: { JPY: 0.23, KRW: 0.025 }
+            "rates": {
+                ".write": "auth != null && " + MEM_HERE,
+                "$code": {".validate": "$code.matches(" + CUR + ") && newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"}
+            },
             # เช็กลิสต์ของที่ต้องเตรียม: สมาชิกทุกคนเพิ่ม/ติ๊ก/ลบได้
             "checklist": {
                 ".write": "auth != null && " + MEM_HERE,

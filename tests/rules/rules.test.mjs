@@ -255,3 +255,13 @@ test('items accept foreign currency, rate and order fields', async () => {
   await assertFails(upd(as.alice, { 'items/t1/i3': { id: 'i3', cat: 'food', name: 'x', price: 1, fx: -1 } }));
   await assertFails(upd(as.alice, { 'items/t1/i1/order': 'first' }));
 });
+
+test('members set several currencies with their own rates', async () => {
+  await addBob();
+  await assertSucceeds(upd(as.bob, { 'trips/t1/currency': 'JPY', 'trips/t1/rate': 0.23, 'trips/t1/rates': { JPY: 0.23, KRW: 0.025 } }));
+  await assertSucceeds(upd(as.bob, { 'trips/t1/rates/KRW': null }));
+  await assertFails(upd(as.bob, { 'trips/t1/rates': { jpy: 0.23 } }));
+  await assertFails(upd(as.bob, { 'trips/t1/rates': { JPY: 0 } }));
+  await assertFails(upd(as.bob, { 'trips/t1/rates': { JPY: 'x' } }));
+  await assertFails(upd(as.mallory, { 'trips/t1/rates': { USD: 35 } }));
+});
