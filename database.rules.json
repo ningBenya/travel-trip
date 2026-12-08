@@ -73,6 +73,38 @@
             ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
             ".validate": "newData.isNumber()"
           },
+          "currency": {
+            ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{3}$/)"
+          },
+          "rate": {
+            ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"
+          },
+          "checklist": {
+            ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
+            "$c": {
+              ".validate": "$c.matches(/^[A-Za-z0-9_-]{1,64}$/) && newData.hasChildren(['text'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+              },
+              "done": {
+                ".validate": "newData.isBoolean()"
+              },
+              "order": {
+                ".validate": "newData.isNumber()"
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "doneBy": {
+                ".validate": "newData.isString() && newData.val().length <= 100"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
           "days": {
             ".write": "auth != null && data.parent().child('members/' + auth.uid).exists()",
             "$d": {
@@ -125,6 +157,15 @@
               "$n": {
                 ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,64}$/)"
               }
+            },
+            "currency": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{3}$/)"
+            },
+            "fx": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"
+            },
+            "order": {
+              ".validate": "newData.isNumber()"
             }
           }
         }

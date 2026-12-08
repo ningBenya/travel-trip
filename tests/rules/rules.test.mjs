@@ -224,3 +224,34 @@ test('holidays: everyone signed in reads, only admin edits', async () => {
   await assertFails(upd(as.admin, { 'holidays/2026-12-03': { name: 5 } }));
   await assertSucceeds(upd(as.admin, { 'holidays/2026-11-30': null }));
 });
+
+/* ===== สกุลเงิน · เช็กลิสต์ · ลำดับจุดแวะ ===== */
+const addBob = () => env.withSecurityRulesDisabled((ctx) => ctx.database().ref(P + '/trips/t1/members/bob').set(true));
+
+test('members (not only the owner) set the trip currency and rate', async () => {
+  await addBob();
+  await assertSucceeds(upd(as.bob, { 'trips/t1/currency': 'JPY', 'trips/t1/rate': 0.23 }));
+  await assertFails(upd(as.bob, { 'trips/t1/currency': 'jpy' }));
+  await assertFails(upd(as.bob, { 'trips/t1/rate': 0 }));
+  await assertFails(upd(as.bob, { 'trips/t1/rate': '0.23' }));
+  await assertFails(upd(as.mallory, { 'trips/t1/currency': 'USD' }));
+});
+
+test('members add, tick and delete checklist items', async () => {
+  await addBob();
+  await assertSucceeds(upd(as.bob, { 'trips/t1/checklist/c1': { text: 'พาสปอร์ต', done: false, order: 0, createdAt: 1 } }));
+  await assertSucceeds(upd(as.alice, { 'trips/t1/checklist/c1/done': true, 'trips/t1/checklist/c1/doneBy': 'Alice' }));
+  await assertSucceeds(upd(as.bob, { 'trips/t1/checklist/c1': null }));
+  await assertFails(upd(as.bob, { 'trips/t1/checklist/c2': { text: '' } }));
+  await assertFails(upd(as.bob, { 'trips/t1/checklist/c2': { text: 'x', evil: 1 } }));
+  await assertFails(upd(as.bob, { 'trips/t1/checklist/c2': { text: 'x', done: 'yes' } }));
+  await assertFails(upd(as.mallory, { 'trips/t1/checklist/c3': { text: 'x' } }));
+});
+
+test('items accept foreign currency, rate and order fields', async () => {
+  await assertSucceeds(upd(as.alice, { 'items/t1/i2': { id: 'i2', cat: 'food', name: 'ราเมน', price: 1200, qty: 2, currency: 'JPY', fx: 0.23 } }));
+  await assertSucceeds(upd(as.alice, { 'items/t1/i1/order': 3, 'items/t1/i1/date': '2026-12-11' }));
+  await assertFails(upd(as.alice, { 'items/t1/i3': { id: 'i3', cat: 'food', name: 'x', price: 1, currency: 'yen' } }));
+  await assertFails(upd(as.alice, { 'items/t1/i3': { id: 'i3', cat: 'food', name: 'x', price: 1, fx: -1 } }));
+  await assertFails(upd(as.alice, { 'items/t1/i1/order': 'first' }));
+});

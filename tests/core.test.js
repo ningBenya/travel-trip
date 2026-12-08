@@ -126,3 +126,53 @@ test('layoutMonth with Sunday-first weeks', () => {
   assert.deepEqual([b[1].week, b[1].col, b[1].span, b[1].startsHere], [2, 0, 3, false]);
   assert.equal(b[0].lane, 1);
 });
+
+test('formatMoney / currencyInfo', () => {
+  assert.equal(C.formatMoney(1500, 'JPY'), '¥1,500');
+  assert.equal(C.formatMoney(12.5, 'USD'), 'US$12.50');
+  assert.equal(C.formatMoney(12, 'USD'), 'US$12');
+  assert.equal(C.formatMoney(1234.567, 'JPY'), '¥1,235');
+  assert.equal(C.currencyInfo('XXX').code, 'THB');
+  assert.equal(C.validCurrency('JPY'), true);
+  assert.equal(C.validCurrency('jpy'), false);
+  assert.equal(C.validCurrency('XXX'), false);
+});
+
+test('itemTotalThb converts foreign prices with the stored rate', () => {
+  assert.equal(C.itemTotalThb({ price: 100, qty: 2 }), 200);
+  assert.equal(C.itemTotalThb({ price: 100, qty: 2, currency: 'THB', fx: 9 }), 200);
+  assert.equal(C.itemTotalThb({ price: 1000, qty: 2, currency: 'JPY', fx: 0.23 }), 460);
+  assert.equal(C.itemTotalThb({ price: 1000, currency: 'JPY' }), 0);
+});
+
+test('reorderDay keeps time slots and moves stops into them', () => {
+  const items = [
+    { id: 'a', timeStart: '09:00', timeEnd: '10:00' },
+    { id: 'b', timeStart: '11:00', timeEnd: '13:30' },
+    { id: 'c', timeStart: '14:00' },
+    { id: 'u1' }, { id: 'u2', order: 1 }
+  ];
+  // c moved to the top
+  assert.deepEqual(C.reorderDay(items, ['c', 'a', 'b', 'u1', 'u2']), {
+    c: { timeStart: '09:00' },
+    a: { timeStart: '11:00', timeEnd: '12:00' },
+    b: { timeStart: '14:00', timeEnd: '16:30' },
+    u1: { order: 0 }
+  });
+  // nothing moved -> only missing orders are filled in
+  assert.deepEqual(C.reorderDay(items, ['a', 'b', 'c', 'u1', 'u2']), { u1: { order: 0 } });
+  // untimed swap
+  assert.deepEqual(C.reorderDay(items, ['a', 'b', 'c', 'u2', 'u1']), { u2: { order: 0 }, u1: { order: 1 } });
+  // end time never passes 23:59
+  assert.deepEqual(C.reorderDay([{ id: 'x', timeStart: '08:00', timeEnd: '12:00' }, { id: 'y', timeStart: '22:00' }], ['y', 'x']),
+    { y: { timeStart: '08:00' }, x: { timeStart: '22:00', timeEnd: '23:59' } });
+});
+
+test('checklistSuggestions skips what is already on the list', () => {
+  const home = C.checklistSuggestions(['บัตรประชาชน'], false);
+  assert.equal(home.includes('บัตรประชาชน'), false);
+  assert.equal(home.some(x => x.startsWith('พาสปอร์ต')), false);
+  const abroad = C.checklistSuggestions([], true, 'JPY');
+  assert.equal(abroad[0].startsWith('พาสปอร์ต'), true);
+  assert.equal(abroad.includes('แลกเงิน JPY'), true);
+});

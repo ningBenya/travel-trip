@@ -9,6 +9,7 @@ USER = "auth != null && (" + U + " || " + A + ")"
 MEM_HERE = "data.parent().child('members/' + auth.uid).exists()"   # for direct children of trips/$t
 ISO = "/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/"
 ID = "/^[A-Za-z0-9_-]{1,64}$/"
+CUR = "/^[A-Z]{3}$/"
 
 def member_field(validate):
     return {".write": "auth != null && " + MEM_HERE, ".validate": validate}
@@ -66,6 +67,22 @@ rules = {"rules": {"planner": {
             "coverId": member_field("newData.isString() && (newData.val() == '' || newData.val().matches(" + ID + "))"),
             "createdAt": member_field("newData.isNumber()"),
             "updatedAt": member_field("newData.isNumber()"),
+            # สกุลเงินของทริป และอัตรา (บาทต่อ 1 หน่วย)
+            "currency": member_field("newData.isString() && newData.val().matches(" + CUR + ")"),
+            "rate": member_field("newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"),
+            # เช็กลิสต์ของที่ต้องเตรียม: สมาชิกทุกคนเพิ่ม/ติ๊ก/ลบได้
+            "checklist": {
+                ".write": "auth != null && " + MEM_HERE,
+                "$c": {
+                    ".validate": "$c.matches(" + ID + ") && newData.hasChildren(['text'])",
+                    "text": {".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"},
+                    "done": {".validate": "newData.isBoolean()"},
+                    "order": {".validate": "newData.isNumber()"},
+                    "createdAt": {".validate": "newData.isNumber()"},
+                    "doneBy": {".validate": "newData.isString() && newData.val().length <= 100"},
+                    "$other": {".validate": False}
+                }
+            },
             "days": {
                 ".write": "auth != null && " + MEM_HERE,
                 "$d": {
@@ -98,7 +115,10 @@ rules = {"rules": {"planner": {
                 "qty": {".validate": "newData.isNumber() && newData.val() >= 1"},
                 "timeStart": {".validate": "newData.isString() && (newData.val() == '' || newData.val().matches(/^[0-9]{2}:[0-9]{2}$/))"},
                 "timeEnd": {".validate": "newData.isString() && (newData.val() == '' || newData.val().matches(/^[0-9]{2}:[0-9]{2}$/))"},
-                "photoIds": {"$n": {".validate": "newData.isString() && newData.val().matches(" + ID + ")"}}
+                "photoIds": {"$n": {".validate": "newData.isString() && newData.val().matches(" + ID + ")"}},
+                "currency": {".validate": "newData.isString() && newData.val().matches(" + CUR + ")"},
+                "fx": {".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"},
+                "order": {".validate": "newData.isNumber()"}
             }
         }
     },

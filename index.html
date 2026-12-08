@@ -7,7 +7,7 @@
 <meta name="description" content="จัดทริปเที่ยว เก็บค่าเดินทาง ที่พัก ที่เที่ยว อาหาร และช้อปปิ้ง พร้อมรูปและแผนที่">
 <link rel="preload" href="fonts/plex-thai-thai-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plex-thai-thai-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=20261208a">
+<link rel="stylesheet" href="styles.css?v=20261208b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B2430'/%3E%3Cpath d='M9 22l14-6-14-6 3 6z' fill='%23F6F4EF'/%3E%3C/svg%3E">
 </head>
 <body data-auth="wait">
@@ -138,6 +138,7 @@
       <div class="cols">
         <div class="view-main">
         <div class="plan" id="planView"></div>
+        <div class="checklist" id="checkView" hidden></div>
         <section class="card list-card" id="costList" aria-label="รายการค่าใช้จ่าย">
           <div class="list-head">
             <h2>รายการทั้งหมด</h2>
@@ -168,12 +169,17 @@
               <label class="field grow1">ถึง <input type="text" data-kind="time" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="ชช:นน" name="timeEnd"></label>
             </div>
             <div class="row2">
-              <label class="field grow3">ราคา (บาท)
+              <label class="field grow3"><span id="priceLabel">ราคา (บาท)</span>
                 <input type="number" name="price" min="0" step="any" inputmode="decimal" placeholder="0">
               </label>
               <label class="field grow2"><span id="qtyLabel">จำนวน</span>
                 <input type="number" name="qty" min="1" step="1" inputmode="numeric" value="1">
               </label>
+            </div>
+            <div class="cur-row" id="curRow" hidden>
+              <span class="muted small">จ่ายเป็น</span>
+              <div class="cur-seg" id="curSeg" role="group" aria-label="สกุลเงินของราคานี้"></div>
+              <span class="cur-hint" id="curHint"></span>
             </div>
             <label class="field">รายละเอียด / หมายเหตุ
               <textarea name="note" rows="2" maxlength="1000"></textarea>
@@ -247,6 +253,18 @@
     <label class="field">จำนวนคน
       <input type="number" name="people" min="1" step="1" value="2" inputmode="numeric">
     </label>
+    <div class="row2 cur-fields">
+      <label class="field grow1">สกุลเงินที่ใช้จ่าย
+        <select name="currency" id="tripCurrency"></select>
+      </label>
+      <label class="field grow1" id="rateField" hidden><span id="rateLabel">อัตรา: 1 หน่วย = ? บาท</span>
+        <input type="number" name="rate" min="0" step="any" inputmode="decimal" placeholder="เช่น 0.23">
+      </label>
+    </div>
+    <div class="rate-tools" id="rateTools" hidden>
+      <button type="button" class="btn-secondary small-btn" data-act="fetch-rate" id="fetchRateBtn">ดึงอัตราวันนี้</button>
+      <span class="hint" id="rateHint">อัตราจาก <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a> อัปเดตวันละครั้ง · แก้เองได้</span>
+    </div>
     <div class="field">
       <span>สีพื้นหลังทริป</span>
       <div class="swatches" id="themeSwatches" role="group" aria-label="สีพื้นหลังทริป"></div>
@@ -459,7 +477,7 @@
 <script src="firebase-config.js"></script>
 <script src="ai-config.js?v=20261118"></script>
 <script src="holidays.js?v=20261127a"></script>
-<script src="core.js?v=20261127d"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="core.js?v=20261208b"></script>
+<script src="app.js?v=20261208b"></script>
 </body>
 </html>
